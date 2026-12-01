@@ -6,6 +6,9 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
+
 
 class User extends Authenticatable
 {
@@ -50,4 +53,53 @@ class User extends Authenticatable
     {
         return $this->role === 'cliente';
     }
+
+/**
+ * Productos publicados por el usuario.
+ */
+public function products(): HasMany
+{
+    return $this->hasMany(Product::class, 'seller_id');
+}
+
+/**
+ * Compras realizadas por el usuario.
+ */
+public function purchases(): HasMany
+{
+    return $this->hasMany(Sale::class, 'buyer_id');
+}
+
+/**
+ * Ventas realizadas por el usuario como vendedor.
+ */
+public function salesAsSeller(): HasMany
+{
+    return $this->hasMany(Sale::class, 'seller_id');
+}
+
+/**
+ * Tickets pertenecientes al usuario.
+ */
+public function tickets(): HasMany
+{
+    return $this->hasMany(Ticket::class, 'user_id');
+}
+
+/**
+ * Detalles de los productos comprados.
+ * Relación hasManyThrough.
+ */
+public function purchasedDetails(): HasManyThrough
+{
+    return $this->hasManyThrough(
+        SaleDetail::class,
+        Sale::class,
+        'buyer_id',
+        'sale_id',
+        'id',
+        'id'
+    );
+}
+
 }
