@@ -7,24 +7,22 @@ use App\Models\User;
 class UserPolicy
 {
     /**
-     * Determinar quién puede consultar el listado de usuarios.
+     * Consultar listado de usuarios.
      */
     public function viewAny(User $user): bool
     {
-         return $user->isAdmin() || $user->isManager();
+        return $user->isAdmin() || $user->isManager();
     }
 
     /**
-     * Consultar un usuario individual.
+     * Consultar un usuario.
      */
     public function view(User $user, User $model): bool
     {
-        // Administrador puede consultar a todos.
         if ($user->isAdmin()) {
             return true;
         }
 
-        // Gerente solamente puede consultar clientes.
         return $user->isManager()
             && $model->isClient();
     }
@@ -42,12 +40,10 @@ class UserPolicy
      */
     public function update(User $user, User $model): bool
     {
-        // Administrador puede editar cualquier usuario.
         if ($user->isAdmin()) {
             return true;
         }
 
-        // Gerente solamente puede editar clientes.
         return $user->isManager()
             && $model->isClient();
     }
@@ -57,21 +53,14 @@ class UserPolicy
      */
     public function delete(User $user, User $model): bool
     {
-        return $user->isAdmin();
+        return $user->isAdmin()
+            && $user->id !== $model->id;
     }
 
     /**
-     * Restaurar usuarios.
+     * Acceso al dashboard general.
      */
-    public function restore(User $user, User $model): bool
-    {
-        return $user->isAdmin();
-    }
-
-    /**
-     * Eliminar permanentemente.
-     */
-    public function forceDelete(User $user, User $model): bool
+    public function viewDashboard(User $user): bool
     {
         return $user->isAdmin();
     }
