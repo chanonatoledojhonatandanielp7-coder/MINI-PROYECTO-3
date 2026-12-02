@@ -8,6 +8,10 @@ use Illuminate\Notifications\Notifiable;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
+use App\Models\Product;
+use App\Models\Sale;
+use App\Models\Ticket;
+use App\Models\SaleDetail;
 
 
 class User extends Authenticatable
@@ -84,6 +88,7 @@ public function salesAsSeller(): HasMany
 public function tickets(): HasMany
 {
     return $this->hasMany(Ticket::class, 'user_id');
+
 }
 
 /**
