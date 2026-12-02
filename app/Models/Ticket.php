@@ -6,13 +6,19 @@ use Illuminate\Database\Eloquent\Model;
 
 class Ticket extends Model
 {
-    public function sale()
-{
-    return $this->belongsTo(Sale::class);
-}
+    protected $fillable = [
+        'sale_id',
+        'user_id',
+        'file_path',
+    ];
 
-public function user()
-{
-    return $this->belongsTo(User::class);
-}
+    public function sale()
+    {
+        return $this->belongsTo(Sale::class);
+    }
+
+    public function user()
+    {
+        return $this->belongsTo(User::class);
+    }
 }
