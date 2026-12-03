@@ -6,13 +6,33 @@ use Illuminate\Database\Eloquent\Model;
 
 class SaleDetail extends Model
 {
- public function sale()
-{
-    return $this->belongsTo(Sale::class);
-}
+    protected $fillable = [
+        'sale_id',
+        'product_id',
+        'quantity',
+        'unit_price',
+    ];
 
-public function product()
-{
-    return $this->belongsTo(Product::class);
-}
+    protected function casts(): array
+    {
+        return [
+            'quantity' => 'integer',
+            'unit_price' => 'decimal:2',
+        ];
+    }
+
+    public function sale()
+    {
+        return $this->belongsTo(Sale::class);
+    }
+
+    public function product()
+    {
+        return $this->belongsTo(Product::class);
+    }
+
+    public function getSubtotalAttribute(): float
+    {
+        return (float) ($this->quantity * $this->unit_price);
+    }
 }

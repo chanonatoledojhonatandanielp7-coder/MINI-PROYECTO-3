@@ -3,33 +3,48 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Sale extends Model
 {
-    public function buyer(): BelongsTo
+    protected $fillable = [
+        'buyer_id',
+        'seller_id',
+        'status',
+        'total',
+        'validated_by',
+        'validated_at',
+        'rejection_reason',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'total' => 'decimal:2',
+            'validated_at' => 'datetime',
+        ];
+    }
+
+    public function buyer()
     {
         return $this->belongsTo(User::class, 'buyer_id');
     }
 
-    public function seller(): BelongsTo
+    public function seller()
     {
         return $this->belongsTo(User::class, 'seller_id');
     }
 
-    public function validator(): BelongsTo
+    public function validator()
     {
         return $this->belongsTo(User::class, 'validated_by');
     }
 
-    public function details(): HasMany
+    public function details()
     {
         return $this->hasMany(SaleDetail::class);
     }
 
-    public function ticket(): HasOne
+    public function ticket()
     {
         return $this->hasOne(Ticket::class);
     }
