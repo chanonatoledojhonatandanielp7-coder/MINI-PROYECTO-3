@@ -34,8 +34,7 @@
             <h1>Bienvenido, {{ auth()->user()->name }}</h1>
 
             <p>
-                Has iniciado sesión correctamente mediante
-                autenticación de dos factores.
+    Has iniciado sesión correctamente.
             </p>
 
             <p>
@@ -48,10 +47,28 @@
                 {{ auth()->user()->role }}
             </p>
 
-            <p>
-                <strong>Fecha:</strong>
-                {{ now()->format('d/m/Y H:i:s') }}
-            </p>
+           <a href="{{ route('catalogo.panel') }}"
+   class="btn-primary"
+   style="display:inline-block;width:auto;text-decoration:none;margin-top:20px;">
+
+    @if(auth()->user()->isClient())
+        Ir al catálogo →
+    @else
+        Administrar categorías →
+    @endif
+
+</a>
+<a href="{{ route('catalogo.panel') }}"
+   class="btn-primary"
+   style="display:inline-block;width:auto;text-decoration:none;margin-top:20px;">
+
+    @if(auth()->user()->isClient())
+        Ir al catálogo →
+    @else
+        Administrar categorías →
+    @endif
+
+</a>
 
         </div>
 
