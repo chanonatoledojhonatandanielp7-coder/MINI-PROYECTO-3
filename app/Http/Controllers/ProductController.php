@@ -25,9 +25,11 @@ class ProductController extends Controller
             'category:id,name',
             'images'
         ])
-        ->where(function ($query) use ($user) {
-            $query->where('active', true)
-                  ->orWhere('seller_id', $user->id);
+        ->when($user->isClient(), function ($query) use ($user) {
+            $query->where(function ($visibleProducts) use ($user) {
+                $visibleProducts->where('active', true)
+                    ->orWhere('seller_id', $user->id);
+            });
         })
         ->latest()
         ->get();
@@ -47,6 +49,8 @@ class ProductController extends Controller
      */
     public function store(StoreProductRequest $request): JsonResponse
     {
+        Gate::authorize('create', Product::class);
+
         $data = $request->validated();
 
         // Obtenemos las imágenes por separado.
@@ -112,6 +116,7 @@ class ProductController extends Controller
         UpdateProductRequest $request,
         Product $product
     ): JsonResponse {
+        Gate::authorize('update', $product);
 
         $data = $request->validated();
 
