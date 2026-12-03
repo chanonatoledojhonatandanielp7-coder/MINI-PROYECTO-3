@@ -27,7 +27,7 @@ class TicketPolicy
 
         // El cliente solamente puede consultar sus comprobantes.
         return $user->isClient()
-            && $ticket->user_id === $user->id;
+            && (int) $ticket->user_id === (int) $user->id;
     }
 
     /**

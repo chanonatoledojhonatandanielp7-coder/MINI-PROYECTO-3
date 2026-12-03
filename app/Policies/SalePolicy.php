@@ -28,8 +28,8 @@ class SalePolicy
         // El cliente solamente consulta sus propias ventas.
         return $user->isClient()
             && (
-                $sale->buyer_id === $user->id ||
-                $sale->seller_id === $user->id
+                 (int) $sale->buyer_id === (int) $user->id ||
+            (int) $sale->seller_id === (int) $user->id
             );
     }
 
