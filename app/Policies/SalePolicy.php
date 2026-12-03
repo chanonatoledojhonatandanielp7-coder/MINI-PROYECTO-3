@@ -14,7 +14,7 @@ class SalePolicy
 
     public function view(User $user, Sale $sale): bool
     {
-        if (in_array($user->role, ['administrador', 'gerente'])) {
+        if ($user->isAdmin() || $user->isManager()) {
             return true;
         }
 
@@ -32,10 +32,8 @@ class SalePolicy
             return false;
         }
 
-        if (in_array($user->role, ['administrador', 'gerente'])) {
-            return true;
-        }
-
-        return $user->role === 'cliente' && $user->id === $sale->seller_id;
+        return $user->isAdmin()
+            || $user->isManager()
+            || ($user->isClient() && $user->id === $sale->seller_id);
     }
 }

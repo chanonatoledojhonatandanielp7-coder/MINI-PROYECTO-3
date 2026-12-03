@@ -9,12 +9,12 @@ use App\Mail\SaleStatusUpdatedMail;
 use App\Models\Product;
 use App\Models\Sale;
 use App\Models\SaleDetail;
-use App\Models\Ticket;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
+use RuntimeException;
 use Throwable;
 
 class SaleController extends Controller
@@ -24,17 +24,14 @@ class SaleController extends Controller
         $this->authorize('viewAny', Sale::class);
 
         $user = auth()->user();
-
-        $salesQuery = Sale::with(['buyer', 'seller', 'details.product', 'ticket'])->latest();
-
-        if (!in_array($user->role, ['administrador', 'gerente'])) {
-            $salesQuery->where(function ($q) use ($user) {
-                $q->where('buyer_id', $user->id)
-                  ->orWhere('seller_id', $user->id);
-            });
-        }
-
-        $sales = $salesQuery->paginate(10);
+        $sales = Sale::with(['buyer', 'seller', 'details.product', 'ticket'])
+            ->when(!$user->isAdmin() && !$user->isManager(), function ($query) use ($user) {
+                $query->where(fn ($sales) => $sales
+                    ->where('buyer_id', $user->id)
+                    ->orWhere('seller_id', $user->id));
+            })
+            ->latest()
+            ->paginate(10);
 
         return view('sales.index', compact('sales'));
     }
@@ -43,12 +40,16 @@ class SaleController extends Controller
     {
         $this->authorize('create', Sale::class);
 
-        $products = Product::with('category')
+        $products = Product::with(['category', 'seller'])
+            ->where('active', true)
             ->where('stock', '>', 0)
+            ->where('seller_id', '!=', auth()->id())
             ->orderBy('name')
             ->get();
 
-        return view('sales.create', compact('products'));
+        $checkoutKey = (string) Str::uuid();
+
+        return view('sales.create', compact('products', 'checkoutKey'));
     }
 
     public function store(StoreSaleRequest $request): RedirectResponse
@@ -57,90 +58,75 @@ class SaleController extends Controller
 
         $buyer = $request->user();
         $validated = $request->validated();
+        $checkoutKey = $validated['checkout_key'];
+        unset($validated['checkout_key']);
 
-        $receiptPath = null;
-        if ($request->hasFile('receipt')) {
-            $receiptPath = $request->file('receipt')->store('tickets', 'local');
+        $usedCheckoutKeys = array_filter(
+            $request->session()->get('processed_sale_checkouts', []),
+            fn ($timestamp) => $timestamp >= now()->subDay()->timestamp
+        );
+        if (isset($usedCheckoutKeys[$checkoutKey])) {
+            return back()->withInput()->withErrors([
+                'items' => 'Esta solicitud de compra ya fue procesada. Actualiza la página para iniciar otra compra.',
+            ]);
         }
 
         try {
-            $createdSales = DB::transaction(function () use ($validated, $buyer, $receiptPath) {
-                // Agrupar cantidades solicitadas por product_id
+            $createdSales = DB::transaction(function () use ($validated, $buyer) {
                 $requestedQuantities = [];
                 foreach ($validated['items'] as $item) {
-                    $pid = (int) $item['product_id'];
-                    $qty = (int) $item['quantity'];
-                    $requestedQuantities[$pid] = ($requestedQuantities[$pid] ?? 0) + $qty;
+                    $productId = (int) $item['product_id'];
+                    $requestedQuantities[$productId] = ($requestedQuantities[$productId] ?? 0)
+                        + (int) $item['quantity'];
                 }
 
-                // Bloquear filas de productos para evitar condiciones de carrera en stock
                 $products = Product::whereIn('id', array_keys($requestedQuantities))
                     ->lockForUpdate()
                     ->get()
                     ->keyBy('id');
 
-                // Agrupar productos por seller_id (una venta por vendedor)
                 $groupedBySeller = [];
                 foreach ($requestedQuantities as $productId => $quantity) {
                     $product = $products->get($productId);
 
-                    if (!$product) {
-                        throw new \RuntimeException("El producto #{$productId} no existe.");
-                    }
-
-                    if (isset($product->active) && !$product->active) {
-                        throw new \RuntimeException("El producto {$product->name} no está disponible.");
+                    if (!$product || !$buyer->can('purchase', $product)) {
+                        throw new RuntimeException('Uno de los productos ya no está disponible para compra.');
                     }
 
                     if ($product->stock < $quantity) {
-                        throw new \RuntimeException("Stock insuficiente para {$product->name} (disponible: {$product->stock}).");
+                        throw new RuntimeException("Stock insuficiente para {$product->name} (disponible: {$product->stock}).");
                     }
 
-                    $groupedBySeller[$product->seller_id][] = [
-                        'product' => $product,
-                        'quantity' => $quantity,
-                    ];
+                    $groupedBySeller[$product->seller_id][] = compact('product', 'quantity');
                 }
 
                 $sales = [];
-
                 foreach ($groupedBySeller as $sellerId => $entries) {
                     $total = 0;
                     foreach ($entries as $entry) {
-                        $total += $entry['product']->price * $entry['quantity'];
+                        $total += (float) $entry['product']->price * $entry['quantity'];
                     }
 
                     $sale = Sale::create([
                         'buyer_id' => $buyer->id,
                         'seller_id' => $sellerId,
-                        'total' => $total,
+                        'total' => round($total, 2),
                         'status' => 'pendiente',
-                        'payment_reference' => $validated['payment_reference'] ?? null,
                     ]);
 
                     foreach ($entries as $entry) {
                         /** @var Product $product */
                         $product = $entry['product'];
-                        $qty = $entry['quantity'];
-                        $subtotal = $product->price * $qty;
+                        $quantity = $entry['quantity'];
 
                         SaleDetail::create([
                             'sale_id' => $sale->id,
                             'product_id' => $product->id,
-                            'quantity' => $qty,
+                            'quantity' => $quantity,
                             'unit_price' => $product->price,
-                            'subtotal' => $subtotal,
                         ]);
 
-                        $product->decrement('stock', $qty);
-                    }
-
-                    if ($receiptPath) {
-                        Ticket::create([
-                            'sale_id' => $sale->id,
-                            'user_id' => $buyer->id,
-                            'file_path' => $receiptPath,
-                        ]);
+                        $product->decrement('stock', $quantity);
                     }
 
                     $sales[] = $sale;
@@ -150,40 +136,38 @@ class SaleController extends Controller
             });
 
             foreach ($createdSales as $sale) {
-                $sale->loadMissing(['buyer', 'seller', 'details.product']);
+                $sale->load(['buyer', 'seller', 'details.product']);
 
-                try {
-                    if (!empty($sale->buyer?->email)) {
-                        Mail::to($sale->buyer->email)->send(new SaleCreatedMail($sale));
+                foreach ([$sale->buyer, $sale->seller] as $recipient) {
+                    if (!$recipient?->email) {
+                        continue;
                     }
 
-                    if (!empty($sale->seller?->email)) {
-                        Mail::to($sale->seller->email)->send(new SaleCreatedMail($sale));
+                    try {
+                        Mail::to($recipient->email)->send(new SaleCreatedMail($sale));
+                    } catch (Throwable $mailException) {
+                        report($mailException);
                     }
-                } catch (Throwable $mailException) {
-                    report($mailException);
                 }
             }
 
-            return redirect()
-                ->route('sales.index')
-                ->with('success', 'Compra registrada correctamente (' . count($createdSales) . ' orden(es) generada(s)).');
-        } catch (Throwable $e) {
-            if ($receiptPath && Storage::disk('local')->exists($receiptPath)) {
-                Storage::disk('local')->delete($receiptPath);
-            }
+            $usedCheckoutKeys[$checkoutKey] = now()->timestamp;
+            $request->session()->put(
+                'processed_sale_checkouts',
+                array_slice($usedCheckoutKeys, -50, null, true)
+            );
 
-            return back()
-                ->withInput()
-                ->withErrors(['items' => $e->getMessage()]);
+            return redirect()->route('sales.index')
+                ->with('success', 'Compra registrada correctamente (' . count($createdSales) . ' orden(es) generada(s)).');
+        } catch (Throwable $exception) {
+            return back()->withInput()->withErrors(['items' => $exception->getMessage()]);
         }
     }
 
     public function show(Sale $sale): View
     {
         $this->authorize('view', $sale);
-
-        $sale->load(['buyer', 'seller', 'details.product', 'ticket']);
+        $sale->load(['buyer', 'seller', 'validator', 'details.product', 'ticket']);
 
         return view('sales.show', compact('sale'));
     }
@@ -191,47 +175,50 @@ class SaleController extends Controller
     public function validateSale(ValidateSaleRequest $request, Sale $sale): RedirectResponse
     {
         $this->authorize('validateSale', $sale);
-
         $validated = $request->validated();
 
         try {
-            DB::transaction(function () use ($validated, $sale) {
-                $sale->lockForUpdate();
+            DB::transaction(function () use ($validated, $sale, $request) {
+                $lockedSale = Sale::whereKey($sale->id)->lockForUpdate()->firstOrFail();
 
-                if ($sale->status !== 'pendiente') {
-                    throw new \RuntimeException('Esta venta ya fue procesada anteriormente.');
+                if ($lockedSale->status !== 'pendiente') {
+                    throw new RuntimeException('Esta venta ya fue procesada anteriormente.');
                 }
 
                 if ($validated['status'] === 'rechazada') {
-                    $sale->load('details.product');
-                    foreach ($sale->details as $detail) {
-                        if ($detail->product) {
-                            $detail->product->increment('stock', $detail->quantity);
-                        }
+                    $lockedSale->load('details.product');
+                    foreach ($lockedSale->details as $detail) {
+                        $detail->product?->increment('stock', $detail->quantity);
                     }
                 }
 
-                $sale->update([
+                $lockedSale->update([
                     'status' => $validated['status'],
-                    'notes' => $validated['notes'] ?? $sale->notes,
+                    'validated_by' => $request->user()->id,
+                    'validated_at' => now(),
+                    'rejection_reason' => $validated['status'] === 'rechazada'
+                        ? $validated['rejection_reason']
+                        : null,
                 ]);
             });
 
-            $sale->loadMissing(['buyer', 'seller', 'details.product']);
-
-            try {
-                if (!empty($sale->buyer?->email)) {
-                    Mail::to($sale->buyer->email)->send(new SaleStatusUpdatedMail($sale));
+            $sale->refresh()->load(['buyer', 'seller', 'details.product']);
+            foreach ([$sale->buyer, $sale->seller] as $recipient) {
+                if (!$recipient?->email) {
+                    continue;
                 }
-            } catch (Throwable $mailException) {
-                report($mailException);
+
+                try {
+                    Mail::to($recipient->email)->send(new SaleStatusUpdatedMail($sale));
+                } catch (Throwable $mailException) {
+                    report($mailException);
+                }
             }
 
-            return redirect()
-                ->route('sales.show', $sale)
+            return redirect()->route('sales.show', $sale)
                 ->with('success', "Venta marcada como {$validated['status']}.");
-        } catch (Throwable $e) {
-            return back()->withErrors(['status' => $e->getMessage()]);
+        } catch (Throwable $exception) {
+            return back()->withErrors(['status' => $exception->getMessage()]);
         }
     }
 }

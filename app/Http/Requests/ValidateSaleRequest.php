@@ -15,7 +15,7 @@ class ValidateSaleRequest extends FormRequest
     {
         return [
             'status' => ['required', 'in:validada,rechazada'],
-            'notes' => ['nullable', 'string', 'max:500', 'required_if:status,rechazada'],
+            'rejection_reason' => ['nullable', 'string', 'max:500', 'required_if:status,rechazada'],
         ];
     }
 
@@ -24,8 +24,8 @@ class ValidateSaleRequest extends FormRequest
         return [
             'status.required' => 'Debes indicar si la venta es validada o rechazada.',
             'status.in' => 'El estado de validación no es válido.',
-            'notes.required_if' => 'Debes escribir el motivo cuando rechazas una venta.',
-            'notes.max' => 'Las observaciones no pueden superar los 500 caracteres.',
+            'rejection_reason.required_if' => 'Debes escribir el motivo cuando rechazas una venta.',
+            'rejection_reason.max' => 'El motivo no puede superar los 500 caracteres.',
         ];
     }
 }

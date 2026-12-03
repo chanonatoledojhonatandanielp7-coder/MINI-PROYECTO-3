@@ -9,13 +9,14 @@ class TicketPolicy
 {
     public function download(User $user, Ticket $ticket): bool
     {
-        if (in_array($user->role, ['administrador', 'gerente'])) {
+        if ($user->isAdmin() || $user->isManager()) {
             return true;
         }
 
         $sale = $ticket->sale;
 
         return $user->id === $ticket->user_id
-            || ($sale && ($user->id === $sale->buyer_id || $user->id === $sale->seller_id));
+            && $sale !== null
+            && $user->id === $sale->buyer_id;
     }
 }
