@@ -2,68 +2,40 @@
 
 namespace App\Policies;
 
-use App\Models\User;
 use App\Models\Sale;
+use App\Models\User;
 
 class SalePolicy
 {
-    /**
-     * Consultar listado de ventas.
-     */
     public function viewAny(User $user): bool
     {
-        return $user->isManager() || $user->isClient();
+        return in_array($user->role, ['administrador', 'gerente', 'cliente']);
     }
 
-    /**
-     * Consultar una venta.
-     */
     public function view(User $user, Sale $sale): bool
     {
-        // El gerente puede consultar todas las ventas.
-        if ($user->isManager()) {
+        if (in_array($user->role, ['administrador', 'gerente'])) {
             return true;
         }
 
-        // El cliente solamente consulta sus propias ventas.
-        return $user->isClient()
-            && (
-                $sale->buyer_id === $user->id ||
-                $sale->seller_id === $user->id
-            );
+        return $user->id === $sale->buyer_id || $user->id === $sale->seller_id;
     }
 
-    /**
-     * Crear una compra.
-     */
     public function create(User $user): bool
     {
-        return $user->isClient();
+        return $user->role === 'cliente';
     }
 
-    /**
-     * Validar una venta.
-     */
     public function validateSale(User $user, Sale $sale): bool
     {
-        return $user->isManager()
-            && $sale->status === 'pendiente';
-    }
+        if ($sale->status !== 'pendiente') {
+            return false;
+        }
 
-    /**
-     * Rechazar una venta.
-     */
-    public function reject(User $user, Sale $sale): bool
-    {
-        return $user->isManager()
-            && $sale->status === 'pendiente';
-    }
+        if (in_array($user->role, ['administrador', 'gerente'])) {
+            return true;
+        }
 
-    /**
-     * Eliminar una venta.
-     */
-    public function delete(User $user, Sale $sale): bool
-    {
-        return false;
+        return $user->role === 'cliente' && $user->id === $sale->seller_id;
     }
 }
