@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -34,7 +33,7 @@
             </div>
         @endif
 
-        <form action="{{ url('/login') }}" method="POST">
+        <form action="{{ route('login') }}" method="POST">
             @csrf
 
             <label for="email">Correo electrónico</label>

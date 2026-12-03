@@ -9,6 +9,7 @@ use App\Mail\SaleStatusUpdatedMail;
 use App\Models\Product;
 use App\Models\Sale;
 use App\Models\SaleDetail;
+use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
@@ -19,6 +20,8 @@ use Throwable;
 
 class SaleController extends Controller
 {
+    use AuthorizesRequests;
+
     public function index(): View
     {
         $this->authorize('viewAny', Sale::class);

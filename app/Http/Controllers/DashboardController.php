@@ -7,10 +7,13 @@ use App\Models\Product;
 use App\Models\Sale;
 use App\Models\SaleDetail;
 use App\Models\User;
+use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\View\View;
 
 class DashboardController extends Controller
 {
+    use AuthorizesRequests;
+
     public function index(): View
     {
         $user = auth()->user();
