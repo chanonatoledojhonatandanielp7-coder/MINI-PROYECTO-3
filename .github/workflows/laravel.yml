@@ -1,9 +1,8 @@
-@'
 name: Laravel CI
 
 on:
   push:
-    branches: [ main, develop ]
+    branches: [ main, develop, feature/ci-github-actions ]
   pull_request:
     branches: [ main ]
 
@@ -43,4 +42,3 @@ jobs:
           touch database/database.sqlite
           php artisan migrate:fresh --seed --force
           php artisan test
-'@ | Set-Content -Path .github\workflows\laravel.yml -Encoding UTF8
