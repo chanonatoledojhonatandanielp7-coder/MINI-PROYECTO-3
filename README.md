@@ -56,3 +56,84 @@ If you discover a security vulnerability within Laravel, please send an e-mail t
 ## License
 
 The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+
+
+# ArteShop
+
+## Descripción
+ArteShop es un sistema de comercio electrónico desarrollado con Laravel, que permite administrar productos, categorías, usuarios y ventas.
+
+## Tecnologías utilizadas
+- Laravel 13
+- PHP
+- MySQL
+- Laravel Sanctum
+- Composer
+- Git y GitHub
+- GitHub Actions
+
+## Requisitos
+- PHP
+- Composer
+- MySQL
+- Git
+
+## Instalación
+
+1. Clonar el repositorio:
+
+```bash
+git clone URL_DEL_REPOSITORIO
+```
+
+2. Entrar al proyecto:
+
+```bash
+cd arteshop-api
+```
+
+3. Instalar dependencias:
+
+```bash
+composer install
+```
+
+4. Configurar el entorno:
+
+```bash
+cp .env.example .env
+```
+
+5. Generar la clave:
+
+```bash
+php artisan key:generate
+```
+
+6. Ejecutar migraciones:
+
+```bash
+php artisan migrate --seed
+```
+
+7. Iniciar el servidor:
+
+```bash
+php artisan serve
+```
+
+## Pruebas automáticas
+
+Ejecutar:
+
+```bash
+php artisan test
+```
+
+## Integración continua
+Se utiliza GitHub Actions para ejecutar automáticamente las pruebas.
+
+## Despliegue
+Plataforma: Pendiente.
+
+URL pública: Pendiente.
