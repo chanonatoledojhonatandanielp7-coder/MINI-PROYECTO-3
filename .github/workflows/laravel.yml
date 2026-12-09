@@ -29,6 +29,9 @@ jobs:
           cp .env.example .env
           php artisan key:generate
 
+      - name: Show Laravel version
+        run: php artisan --version
+
       - name: Run migrations, seeders and tests with SQLite
         env:
           DB_CONNECTION: sqlite
