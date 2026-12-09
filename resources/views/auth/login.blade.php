@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Iniciar sesión | MiniProyecto3</title>
+    <title>Iniciar sesión | ArteShop</title>
     <link rel="stylesheet" href="{{ asset('css/lumora.css') }}">
 </head>
 <body class="auth-page">
@@ -13,17 +13,18 @@
 
         <a href="{{ route('login') }}" class="brand">
             <span class="brand-symbol">✿</span>
-            <span>MINIPROYECTO3</span>
+            <span>ARTESHOP</span>
         </a>
 
         <div class="auth-icon">✧</div>
 
-        <p class="eyebrow">BIENVENIDO DE NUEVO</p>
+        <p class="eyebrow">ARTESANÍA QUE CUENTA HISTORIAS</p>
 
-        <h1>Inicia sesión</h1>
+        <h1>Bienvenida xd </h1>
 
         <p class="auth-description">
-            Ingresa tus credenciales para acceder a tu cuenta.
+            Descubre productos únicos y apoya el talento local.
+            Inicia sesión para continuar.
         </p>
 
         @if($errors->any())
