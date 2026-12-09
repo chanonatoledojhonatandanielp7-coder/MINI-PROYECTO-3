@@ -1,0 +1,46 @@
+
+services:
+  app:
+    build: .
+    container_name: arteshop-app
+    ports:
+      - "10000:10000"
+    environment:
+      APP_ENV: local
+      APP_DEBUG: "true"
+      APP_KEY: "base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+      APP_URL: http://localhost:10000
+
+      DB_CONNECTION: pgsql
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_DATABASE: arteshop
+      DB_USERNAME: arteshop
+      DB_PASSWORD: arteshop_local_2026
+
+      SESSION_DRIVER: file
+      CACHE_STORE: file
+      QUEUE_CONNECTION: sync
+      FILESYSTEM_DISK: local
+
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:16-alpine
+    container_name: arteshop-db
+    environment:
+      POSTGRES_DB: arteshop
+      POSTGRES_USER: arteshop
+      POSTGRES_PASSWORD: arteshop_local_2026
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U arteshop -d arteshop"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  postgres_data:

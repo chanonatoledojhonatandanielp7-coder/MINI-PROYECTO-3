@@ -9,33 +9,33 @@ class ProductPolicy
 {
     public function viewAny(User $user): bool
     {
-        return $user->isClient();
+        return $user->isAdmin() || $user->isManager() || $user->isClient();
     }
 
     public function view(User $user, Product $product): bool
     {
-        return $user->isClient()
-            && (
-                $product->active ||
-                $product->seller_id === $user->id
-            );
+        return $user->isAdmin()
+            || $user->isManager()
+            || ($user->isClient()
+                && (
+                    $product->active ||
+                    $product->seller_id === $user->id
+                ));
     }
 
     public function create(User $user): bool
     {
-        return $user->isClient();
+        return $user->isAdmin() || $user->isManager();
     }
 
     public function update(User $user, Product $product): bool
     {
-        return $user->isClient()
-            && $product->seller_id === $user->id;
+        return $user->isAdmin() || $user->isManager();
     }
 
     public function delete(User $user, Product $product): bool
     {
-        return $user->isClient()
-            && $product->seller_id === $user->id;
+        return $user->isAdmin() || $user->isManager();
     }
 
     /**

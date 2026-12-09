@@ -507,8 +507,6 @@
 
 <main class="container">
 
-    @if($canManageProducts)
-
         <section class="hero">
             <div class="hero-content">
                 <span class="eyebrow">Nueva colección</span>
@@ -550,10 +548,12 @@
                            class="search-box"
                            placeholder="Buscar productos...">
 
-                    <button class="primary-btn" style="margin:0"
-                            onclick="openProductModal()">
-                        + Agregar producto
-                    </button>
+                    @can('create', \App\Models\Product::class)
+                        <button class="primary-btn" style="margin:0"
+                                onclick="openProductModal()">
+                            + Agregar producto
+                        </button>
+                    @endcan
                 </div>
             </div>
 
@@ -561,30 +561,19 @@
             <div id="productGrid" class="product-grid"></div>
         </section>
 
-    @else
-
+    @if($canManageCategories)
         <section class="section">
             <span class="eyebrow">Panel de administración</span>
-
             <div class="section-heading">
                 <div>
-                    <h1 style="font-size:42px;margin:12px 0;">
-                        Gestión de categorías
-                    </h1>
-                    <p style="color:var(--muted)">
-                        Administra las categorías de productos de la tienda.
-                    </p>
+                    <h1 style="font-size:42px;margin:12px 0;">Gestión de categorías</h1>
+                    <p style="color:var(--muted)">Administra las categorías de productos de la tienda.</p>
                 </div>
-
-                <button class="primary-btn" onclick="openCategoryModal()">
-                    + Nueva categoría
-                </button>
+                <button class="primary-btn" onclick="openCategoryModal()">+ Nueva categoría</button>
             </div>
-
             <div id="categoryMessage" class="message"></div>
             <div id="adminCategories" class="admin-grid"></div>
         </section>
-
     @endif
 
 </main>
@@ -596,7 +585,7 @@
 
 <!-- FORMULARIO DE PRODUCTOS -->
 
-@if($canManageProducts)
+@can('create', \App\Models\Product::class)
 
 <div id="productModal" class="modal">
     <div class="modal-content">
@@ -679,7 +668,7 @@
     </div>
 </div>
 
-@endif
+@endcan
 
 <!-- FORMULARIO DE CATEGORÍAS -->
 
@@ -730,6 +719,7 @@ const csrfToken = document.querySelector('meta[name="csrf-token"]').content;
 const currentUserId = @json(auth()->id());
 const canManageCategories = @json($canManageCategories);
 const canManageProducts = @json($canManageProducts);
+const canPurchaseProducts = @json($canPurchaseProducts);
 
 let categories = [];
 let products = [];
@@ -808,8 +798,8 @@ async function loadCategories() {
         renderAdminCategories();
     }
 
+    renderCategoryFilters();
     if (canManageProducts) {
-        renderCategoryFilters();
         fillProductCategories();
     }
 }
@@ -994,7 +984,7 @@ function renderProducts() {
                             Ver detalle
                         </button>
 
-                        ${ownProduct ? `
+                        ${canManageProducts ? `
                             <button class="small-btn"
                                     data-edit-product="${product.id}">
                                 Editar
@@ -1004,7 +994,7 @@ function renderProducts() {
                                     data-delete-product="${product.id}">
                                 Eliminar
                             </button>
-                        ` : (canManageProducts && product.active && product.stock > 0 ? `
+                        ` : (canPurchaseProducts && !ownProduct && product.active && product.stock > 0 ? `
                             <form action="${salesEndpoint}" method="POST" class="purchase-form">
                                 <input type="hidden" name="_token" value="${csrfToken}">
                                 <input type="hidden" name="checkout_key" value="${checkoutTokens[product.id]}">
@@ -1246,16 +1236,10 @@ async function initializeCatalog() {
     try {
         await loadCategories();
 
-        if (canManageProducts) {
-            await loadProducts();
-        }
+        await loadProducts();
 
     } catch (error) {
-        if (canManageProducts) {
-            showMessage('productMessage', error.message, true);
-        } else {
-            showMessage('categoryMessage', error.message, true);
-        }
+        showMessage('productMessage', error.message, true);
     }
 }
 
